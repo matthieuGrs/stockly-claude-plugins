@@ -1,0 +1,10 @@
+{
+  "name": "volume-spike-rca",
+  "version": "0.1.0",
+  "description": "Slash command (/rca) to run the Bucket Volume Spike First Analysis agent on demand. Without arguments lists the current top spike candidates; with a bucket name runs the production agent and shows its markdown analysis. Wraps the Task Assignment app's /api/alert-rules/test-first-analysis-text endpoint.",
+  "author": {
+    "name": "Stockly Ops",
+    "email": "matthieu.gorrias@stockly.ai"
+  },
+  "keywords": ["stockly", "ops", "rca", "volume-spike", "task-assignment", "alerts"]
+}

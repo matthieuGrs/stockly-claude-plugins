@@ -1,0 +1,3 @@
+# Local marketplace artifacts
+*.plugin
+.DS_Store

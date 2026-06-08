@@ -1,0 +1,10 @@
+{
+  "name": "ops-datamodel",
+  "version": "0.1.0",
+  "description": "Stockly Ops/Bizops data model reference: schemas, joins, and Metabase patterns for the Task Assignment app, the Bucket pipeline, and the Activity log. Use when building or debugging queries on buckets, bucket lines, ops assignments, handlers, squads, outsourcing, freelancers, or Metabase questions over ops data.",
+  "author": {
+    "name": "Stockly Ops",
+    "email": "matthieu.gorrias@stockly.ai"
+  },
+  "keywords": ["stockly", "ops", "bizops", "metabase", "snowflake", "data-model"]
+}

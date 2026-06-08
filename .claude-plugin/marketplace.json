@@ -1,0 +1,22 @@
+{
+  "name": "stockly-ops",
+  "owner": {
+    "name": "Stockly Ops",
+    "email": "matthieu.gorrias@stockly.ai"
+  },
+  "metadata": {
+    "description": "Stockly Ops/Bizops Claude plugins shared across the team."
+  },
+  "plugins": [
+    {
+      "name": "ops-datamodel",
+      "source": "./plugins/ops-datamodel",
+      "description": "Stockly Ops/Bizops data model reference for buckets, bucket lines, assignments, handlers, squads, the Activity log, and Metabase patterns over ops data."
+    },
+    {
+      "name": "volume-spike-rca",
+      "source": "./plugins/volume-spike-rca",
+      "description": "Slash command /rca to investigate Bucket Volume Spike alerts. Lists current spike candidates or runs the production First Analysis agent on a specific bucket."
+    }
+  ]
+}
