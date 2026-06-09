@@ -25,7 +25,7 @@ One row per bucket as configured in the app.
 | `category_id` | FK → `CATEGORIES.id`. |
 | `squad` | The squad this bucket is intended for (free text, not always set). |
 | `execution_link` | URL the handler clicks to do the work (Grafana panel, Notion, Zendesk, marketplace, etc.). |
-| `documentation_link` | URL to the SOP (usually Notion). |
+| `documentation_link` | URL to the SOP (usually a Notion page). **This is the single best source of context** when you need to understand what a bucket actually does, when it fires, which suppliers/demanders it concerns, and what the operator is supposed to do. When investigating a bucket programmatically (e.g. from the RCA agent), fetch this page first — it tells you which statistical dimensions matter for that bucket before you start slicing. See "Reading a bucket's documentation" below. |
 | `flagged_inactive_at` | Soft-delete timestamp. **Almost always filter `flagged_inactive_at IS NULL`** in analytics queries. |
 | `estimated_workload` | Half-day units expected to clear it once. |
 | `fills_until` | When the backlog is expected to fill the bucket again. |
@@ -122,6 +122,29 @@ ORDER BY designation;
 
 For *current* assignment look at the live Postgres app (the schedule logic in `assignment_engine.py` blends `Bucket.schedule_*` with `Handler.available_on_*` and the override table). Snowflake has the **history** of past assignments, not future plans — for upcoming schedules query the app DB or the `/buckets/:id` API.
 
+### Reading a bucket's documentation
+
+Most analytical questions about a bucket should start by reading its SOP, not by writing SQL. `BUCKETS.documentation_link` typically points to a Notion page that explains:
+
+- **When the bucket fires** — what condition adds a line to it (e.g. "an outbound supply message older than 48h with no reply", or "a parcel marked stuck for >5 days"). This tells you whether a "volume spike" is upstream (more conditions met) or downstream (operator stopped clearing).
+- **What the operator is supposed to do** — the action that resolves a line. Whether the bucket represents *chasing* the supplier, *opening a claim*, *cancelling a purchase*, etc.
+- **Which suppliers / demanders / categories are in scope** — many buckets are scoped to a single supplier or a single retailer. If you're investigating without knowing the scope, you'll attribute the spike to the wrong dimension.
+- **What "normal" looks like** — the SOP usually mentions expected daily volumes and what's considered abnormal.
+
+In Python:
+
+```python
+from services.notion_fetcher import fetch_page_as_text
+
+doc_url = bucket.documentation_link   # Notion URL stored on the bucket row
+context = fetch_page_as_text(doc_url, max_chars=8000)
+# context is markdown-ish plain text suitable for an LLM prompt
+```
+
+In the RCA agent the tool is called `fetch_bucket_documentation(bucket_name)` — it does the lookup + the fetch in one step. It should be the **first** tool call for any bucket-scoped investigation; statistical slices are easier to interpret when you already know the bucket's purpose.
+
+If the page is empty or `documentation_link` is `NULL`, fall back to SQL exploration (it just means the bucket is undocumented — flag it back to ops eventually).
+
 ### "Bucket configuration → analytical join"
 
 If you need bucket *metadata* (name, category, squad) alongside analytical numbers from `BUCKET_LINES` or `OPS_ASSIGNMENTS`, this is the table to join. The bridge to bucket lines uses the array:
@@ -135,7 +158,8 @@ See `bucket.md` for the analytical patterns.
 
 ## Gotchas
 
-- `bucket_ids` is an **array of strings**, while `latest_bucket_id` is numeric in `BUCKET_LINES`. The cast `::VARIANT` on the bucket-line side is required for `ARRAY_CONTAINS`.
+- `bucket_ids` is an **array of strings**, while `latest_bucket_id` is numeric in `BUCKET_LINES`. The cast `::VARIANT` on the bucket-line side is required for `ARRAY_CONTAINS`. **For performance**, prefer flattening the array once into a `(app_bucket_id, raw_bucket_id)` map and hash-joining — see the "Bucket-line attribution at scale" template in `SKILL.md`. `ARRAY_CONTAINS` forces a nested-loop join and is orders of magnitude slower on long periods.
+- `HANDLERS.designation` is the canonical name in this domain, but it diverges from `ACTIONS.done_by_str` (different format, accents, prefix). For any per-handler card that mixes assignment + action metrics, see the cross-system matcher in `SKILL.md`.
 - `BUCKETS.squad` is the *target* squad (where it's been routed). For "who actually worked it", join `OPS_ASSIGNMENTS` → `HANDLERS` and use `HANDLERS.squad`.
 - The app DB hostname is in `.env` (`DATABASE_URL`). Hostname resolution requires the corporate VPN.
 - `flagged_inactive_at IS NOT NULL` means the bucket is retired — exclude from operational analytics unless doing a historical study.
